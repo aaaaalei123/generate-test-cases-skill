@@ -1,0 +1,37 @@
+{
+  "id": "_default",
+  "display_name": "默认模板",
+  "description": "通用 Excel 导出模板；新项目可复制后改 field_rules",
+  "columns": [
+    "编号", "名称", "项目", "测试集", "作者", "优先级", "标识符",
+    "步骤", "注释", "创建时间", "自动化类型", "标签", "更新人", "更新时间", "预期结果"
+  ],
+  "widths": [10, 36, 16, 36, 10, 8, 14, 45, 28, 12, 12, 16, 10, 12, 45],
+  "field_rules": {
+    "编号": { "mode": "seq" },
+    "名称": { "mode": "from", "keys": ["名称", "用例标题"] },
+    "项目": { "mode": "from", "keys": ["项目"], "fallback": "project_arg" },
+    "测试集": {
+      "mode": "suite",
+      "pattern": "{req_name}/{module}",
+      "strip_req_timestamp": true,
+      "strip_req_version": true
+    },
+    "作者": { "mode": "from", "keys": ["作者"], "fallback": "author_arg" },
+    "优先级": { "mode": "from", "keys": ["优先级"], "transform": "upper" },
+    "标识符": { "mode": "from", "keys": ["标识符", "需求ID", "关联需求ID"] },
+    "步骤": { "mode": "steps", "include_input_data": true },
+    "注释": {
+      "mode": "comment_auto",
+      "keys": ["注释", "备注"],
+      "include_precondition": true,
+      "include_design_method": true
+    },
+    "创建时间": { "mode": "date", "format": "YYYYMMDD", "default": "today" },
+    "自动化类型": { "mode": "from", "keys": ["自动化类型"], "fallback_const": "手工" },
+    "标签": { "mode": "from", "keys": ["标签"], "fallback": "design_method" },
+    "更新人": { "mode": "from", "keys": ["更新人"] },
+    "更新时间": { "mode": "date", "format": "YYYYMMDD", "default": "today" },
+    "预期结果": { "mode": "expected" }
+  }
+}

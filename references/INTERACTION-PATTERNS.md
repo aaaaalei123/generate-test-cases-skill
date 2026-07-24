@@ -218,7 +218,8 @@ questions:
 ### 偏好自动应用
 
 每次启动时从 `.memory/user-preferences.json` 读取：
-- `default_output_dir`: XMind 输出目录默认值
+- `output_formats`: 导出格式偏好（excel / xmind），作为 Phase 2.8.3 默认建议
+- `default_output_dir`: 用例输出目录默认值
 - `default_tag`: 上次选择的标签值，作为建议选项
 
 ### 歧义决策复用
@@ -232,6 +233,7 @@ questions:
 - 用户对歧义的处理偏好（ask/skip/mark）
 - 用户常调整的优先级比例
 - 用户选择的标签值
+- 用户选择的输出格式（`output_formats`）
 - 反馈修正（如删减用例、补充场景）
 
 ### 质量趋势

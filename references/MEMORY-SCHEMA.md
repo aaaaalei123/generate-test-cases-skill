@@ -24,9 +24,14 @@
   "project_name": "string",
   "initialized_at": "ISO datetime",
   "requirements_dir": "string (用户指定的需求文档目录，如 requirements/、docs/req/ 等)",
-  "output_dir": "string (用户指定的输出目录，如 test-docs/、output/ 等)"
+  "output_dir": "string (用户指定的输出目录，如 test-docs/、output/ 等)",
+  "excel_template": "one-crc"
 }
 ```
+
+| 字段 | 说明 |
+|------|------|
+| `excel_template` | 当前 Excel 项目模板 ID，对应 `templates/excel/<id>.json`（如 `one-crc`、`_default`） |
 
 ### terminology.json
 
@@ -60,7 +65,7 @@
     {
       "timestamp": "YYYYmmddHHMMSS (14位时间戳，如 20260424153716)",
       "source_files": ["string (需求源文件路径数组)"],
-      "output": "string (输出的 XMind 文件路径)",
+      "output": "string (输出的 Excel 文件路径)",
       "case_count": 42,
       "coverage_rate": "100%",
       "priority_distribution": { "P0": 5, "P1": 16, "P2": 17, "P3": 4 },
@@ -79,9 +84,9 @@
 
 | 字段 | 必填 | 说明 |
 |------|------|------|
-| `timestamp` | ✅ | 14 位时间戳，与输出文件名中的时间戳一致 |
+| `timestamp` | ✅ | 14 位时间戳（中间 JSON / 历史记录用）；交付物文件名按「需求文档名称-测试用例」命名，不再嵌入时间戳 |
 | `source_files` | ✅ | 本次生成使用的需求源文件路径列表 |
-| `output` | ✅ | 生成的 XMind 文件完整路径 |
+| `output` | ✅ | 生成的交付物路径；若选了多种格式，用逗号分隔列出实际生成的文件 |
 | `case_count` | ✅ | 生成的用例总数 |
 | `coverage_rate` | ✅ | 需求覆盖率 |
 | `priority_distribution` | ✅ | 各优先级用例数量 |
@@ -102,6 +107,7 @@
 
 ```json
 {
+  "output_formats": ["excel", "xmind"],
   "default_output_dir": "./test-docs",
   "show_samples_in_preview": true,
   "auto_confirm_parsing": false,
@@ -121,7 +127,8 @@
 **字段说明**：
 | 字段 | 说明 |
 |------|------|
-| `default_output_dir` | XMind 输出目录 |
+| `output_formats` | 导出格式偏好：`["excel"]` / `["xmind"]` / `["excel","xmind"]`；Phase 2.8.3 作为默认建议 |
+| `default_output_dir` | 用例文件输出目录 |
 | `show_samples_in_preview` | 预览时展示样例 |
 | `auto_confirm_parsing` | 自动确认解析结果 |
 | `ambiguity_handling` | 歧义处理策略：`ask` 询问 / `skip` 跳过 / `mark` 标记 |
@@ -195,7 +202,7 @@ python3 memory_manager.py --action update --project "${SKILL_ROOT}" --type termi
 
 # 添加生成记录
 python3 memory_manager.py --action add-record --project "${SKILL_ROOT}" \
-  --data '{"type":"test_case","source":"requirements/用户登录模块_PRD.md","output":"test-docs/testcases_20260225143022.xmind","case_count":42,"coverage_rate":"100%"}'
+  --data '{"type":"test_case","source":"requirements/用户登录模块_PRD.md","output":"test-docs/用户登录模块_PRD-测试用例.xlsx","case_count":42,"coverage_rate":"100%"}'
 
 # 记录歧义决策
 python3 memory_manager.py --action add-ambiguity --project "${SKILL_ROOT}" \

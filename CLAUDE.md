@@ -22,8 +22,9 @@
 
 ## 项目结构
 
-- `scripts/` - 工具脚本（generate_xmind.py / memory_manager.py）
+- `scripts/` - 工具脚本（generate_excel.py / generate_xmind.py / memory_manager.py）
+- `templates/excel/` - 按项目切换的 Excel 导出模板（`one-crc.json` 等）
 - `references/` - 规范文档（测试设计方法、优先级、追溯矩阵等）
 - `.memory/` - 持久化记忆（自动生成，勿手动修改）
 - `requirements/` - 放置需求文档（Markdown）
-- `test-docs/` - 输出目录（生成的测试用例 XMind 等）
+- `test-docs/` - 本地备用输出目录（实际路径以 `project-context.output_dir` 为准，可随时指定）

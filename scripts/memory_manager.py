@@ -31,6 +31,7 @@ def init_memory(project_path: str, template_dir: str = "templates",
         "project_name": Path(project_path).name,
         "initialized_at": datetime.now().isoformat(),
         "template_dir": template_dir,
+        "excel_template": "one-crc",
         "requirements_dir": requirements_dir,
         "output_dir": "./test-docs"
     }
@@ -43,7 +44,8 @@ def init_memory(project_path: str, template_dir: str = "templates",
         "terminology": {"domain_terms": {}, "module_abbreviations": {}},
         "generation_history": {"generations": []},
         "user_preferences": {
-            "last_output_formats": ["excel", "traceability"],
+            "output_formats": ["excel", "xmind"],
+            "last_output_formats": ["excel", "xmind"],
             "default_output_dir": "./test-docs",
             "show_samples_in_preview": True,
             "auto_confirm_parsing": False,
@@ -138,8 +140,32 @@ def set_preference(project_path: str, key: str, value):
 
 
 def save_output_formats(project_path: str, formats: list):
-    """保存上次使用的输出格式"""
-    set_preference(project_path, "last_output_formats", formats)
+    """保存导出格式偏好（excel / xmind）"""
+    normalized = []
+    for item in formats or []:
+        value = str(item).strip().lower()
+        if value in ("excel", "xlsx"):
+            value = "excel"
+        elif value in ("xmind",):
+            value = "xmind"
+        else:
+            continue
+        if value not in normalized:
+            normalized.append(value)
+    if not normalized:
+        normalized = ["excel", "xmind"]
+    set_preference(project_path, "output_formats", normalized)
+    set_preference(project_path, "last_output_formats", normalized)
+
+
+def set_excel_template(project_path: str, template_id: str):
+    """设置当前项目使用的 Excel 模板 ID（写入 project-context.json）。"""
+    context = read_memory(project_path, "project_context")
+    if not context:
+        context = {}
+    context["excel_template"] = str(template_id).strip()
+    update_memory(project_path, "project_context", context, merge=False)
+    print(f"已切换 Excel 模板: {template_id}")
 
 
 def add_ambiguity_decision(project_path: str, decision: dict):
@@ -172,7 +198,7 @@ def main():
     parser = argparse.ArgumentParser(description='管理 .memory 记忆文件夹')
     parser.add_argument('--action', required=True,
                        choices=['init', 'read', 'update', 'clear', 'add-record',
-                                'get-prefs', 'set-pref',
+                                'get-prefs', 'set-pref', 'set-excel-template',
                                 'add-ambiguity', 'find-ambiguity'],
                        help='操作类型')
     parser.add_argument('--project', default='.', help='项目路径')
@@ -180,6 +206,7 @@ def main():
     parser.add_argument('--data', help='JSON 格式数据')
     parser.add_argument('--key', help='偏好设置键名')
     parser.add_argument('--value', help='偏好设置值')
+    parser.add_argument('--template-id', help='Excel 项目模板 ID（如 one-crc）')
     parser.add_argument('--context', help='歧义上下文')
     parser.add_argument('--template-dir', default='templates', help='模板目录')
     parser.add_argument('--requirements-dir', default='requirements', help='需求目录')
@@ -226,6 +253,13 @@ def main():
                 value = args.value
             set_preference(args.project, args.key, value)
             print(f"已设置 {args.key} = {value}")
+
+        elif args.action == 'set-excel-template':
+            tid = args.template_id or args.value
+            if not tid:
+                print("错误：需要指定 --template-id（或 --value）", file=sys.stderr)
+                sys.exit(1)
+            set_excel_template(args.project, tid)
 
         elif args.action == 'add-ambiguity':
             if not args.data:

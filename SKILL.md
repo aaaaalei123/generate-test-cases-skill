@@ -1,6 +1,6 @@
 ---
 name: generate-test-cases-skill
-description: 自主学习型测试文档生成器。从需求文档（Markdown）生成测试用例 XMind 文件，支持持久化记忆和持续学习。当用户提到"生成测试用例"、"根据需求生成测试"时触发。
+description: 自主学习型测试文档生成器。从需求文档（Markdown）生成测试用例，可选输出 Excel 与/或 XMind，支持持久化记忆和持续学习。当用户提到"生成测试用例"、"根据需求生成测试"时触发。
 compatibility: Requires Python 3
 ---
 
@@ -43,7 +43,7 @@ compatibility: Requires Python 3
 |--------|------|------|
 | 解析确认 | Phase 2.5 | 摘要 + 有问题时询问 |
 | 歧义处理 | Phase 2.6 | 仅关键歧义 |
-| 生成预览 | Phase 2.8 | 统计数据 |
+| 生成预览 | Phase 2.8 | 统计数据 + 选择输出格式（Excel / XMind / 两者） |
 
 ## 测试设计方法
 
@@ -128,14 +128,15 @@ Skill 在项目中创建 `.memory/` 文件夹，存储跨会话学习数据：
 
 > 后文中 `{requirementsDir}` 均指用户确认的需求文档目录。
 
-**输出目录确认**：用例文件和质量报告的输出位置由用户告知。确认逻辑如下：
-1. 检查 `project-context.json` 中是否已存储 `output_dir`
-2. 若已存储且目录存在 → 直接使用
-3. 若未存储或目录不存在 → 询问用户：`请提供用例文件输出目录路径（如 test-docs/、output/ 等）：`
-4. 将用户确认的目录路径存入 `project-context.json` 的 `output_dir` 字段
+**输出目录确认**：用例文件和质量报告的输出位置由用户指定，支持随时切换。确认逻辑如下：
+1. **本轮对话若用户已明确指定输出目录**（如「保存到 /path/to/dir」「输出到 xxx 目录」）→ **优先使用该路径**，并写入 `project-context.json` 的 `output_dir`，覆盖旧值
+2. 否则检查 `project-context.json` 中是否已存储 `output_dir`
+3. 若已存储且目录存在 → 直接使用，在摘要中提示 `ℹ️ 输出目录：{outputDir}`
+4. 若未存储或目录不存在 → 询问用户：`请提供用例文件输出目录路径（绝对路径或相对路径均可）：`
+5. 将最终确认的目录路径存入 `project-context.json` 的 `output_dir` 字段，后续会话自动复用，直到用户再次指定新位置
 
-> 后文中 `{outputDir}` 均指用户确认的输出目录。
-
+> 后文中 `{outputDir}` 均指本次实际使用的输出目录。导出前若目录不存在则自动创建。
+> 当前项目默认输出目录示例：`/Users/max/Library/CloudStorage/OneDrive-个人/JobData/项目-福特/测试用例v2`
 **支持的文件格式**：
 
 | 类别 | 格式 | 读取方式 |
@@ -159,11 +160,11 @@ Skill 在项目中创建 `.memory/` 文件夹，存储跨会话学习数据：
 
 ### Phase 2: 解析需求
 1. **加载记忆并应用**：
-   - 读取 `project-context.json` → 获取项目名称、需求目录、输出目录等上下文
+   - 读取 `project-context.json` → 获取项目名称、需求目录、输出目录、`excel_template` 等上下文
    - 读取 `terminology.json` → 解析时统一术语，避免同义词重复
    - 读取 `ambiguity-decisions.json` → 相似歧义自动复用历史决策，跳过询问
    - 读取 `generation-history.json` → 提取历史优先级分布作为基线，识别历史常见遗漏场景类型并主动补充
-   - 读取 `user-preferences.json` → 应用用户步骤粒度、标题风格等偏好
+   - 读取 `user-preferences.json` → 应用用户步骤粒度、标题风格、`output_formats` 等偏好
 2. **提取需求ID**：识别或生成需求唯一标识
 3. **结构识别**：功能模块、验收条件、业务规则
 4. **系统性测试设计**（按 EP→BVA→PV→ST→EG 顺序叠加核心方法，再按 RV→BS→RL→DB→REDIS 补充深度覆盖）：
@@ -279,7 +280,9 @@ Skill 在项目中创建 `.memory/` 文件夹，存储跨会话学习数据：
 **这是一个强制步骤**。无论质量自检是否全部通过，都必须同时完成以下两个输出：
 
 1. **聊天窗口输出**：在聊天窗口中**直接输出**（不是放在 userInput 的 question 参数里）以下完整的质量报告
-2. **文件输出**：将质量报告写入 `{outputDir}/quality_report_<时间戳>.md` 文件（时间戳与本次生成的用例文件一致，`{outputDir}` 为用户指定的输出目录）
+2. **文件输出**：将质量报告写入 `{outputDir}/质量报告/{需求文档名称}-质量报告.md`
+   - 目录不存在时自动创建 `{outputDir}/质量报告/`
+   - 用例文件仍输出在 `{outputDir}/` 根下；质量报告单独进子目录
 
 质量报告是给用户看的关键交付物，不能被跳过或简化。
 
@@ -336,34 +339,59 @@ WARNING 以下指标经 3 次补充仍未达标：
 3. 终止生成
 ```
 
-#### Step 2.8.3: 用户确认（使用 AskUserQuestion）
+#### Step 2.8.3: 用户确认 + 选择输出格式（使用 AskUserQuestion）
 
-质量报告输出后，使用 AskUserQuestion 询问用户是否继续：
+质量报告输出后，使用 AskUserQuestion **一并**确认是否继续，并选择本次导出格式：
 
 ```
 将生成 {X} 条用例 | 覆盖率 {ZZ}% | P0:{a} P1:{b} P2:{c} P3:{d}
 
-质量自检全部通过，询问用户是否继续生成
+请选择输出格式：
+1. Excel（.xlsx）
+2. XMind（.xmind）
+3. Excel + XMind（两者都要）
+
+ℹ️ 上次选择：{上次 output_formats 的可读描述，如「Excel + XMind」}
 ```
 
-仅在质量自检不通过时展示未达标详情并询问用户选择。通过则继续。
+**选择规则**：
+- 若用户在本轮对话已明确指定（如「只出 Excel」「生成 xmind」）→ 直接采用，不再二次询问格式
+- 否则展示上表选项；有 `user-preferences.json` 的 `output_formats` 时，将该项标为默认建议
+- 合法取值：`["excel"]` / `["xmind"]` / `["excel", "xmind"]`（至少选一种）
+- 用户确认后写入 `user-preferences.json` 的 `output_formats`，供下次复用
+
+仅在质量自检不通过时展示未达标详情并询问用户选择。通过则按所选格式进入 Phase 3。
 
 ### Phase 3: 生成文档
-1. **分配优先级**：根据用例类型自动判断 P0-P3
-2. **关联需求ID**：每个用例记录来源需求
+1. **分配优先级**：根据用例类型自动判断 P0-P3（从高到低：P0 > P1 > P2 > P3）
+2. **关联需求ID**：每个用例记录来源需求（写入 JSON 的 `需求ID`，供追溯与质量报告；**Excel「标识符」列默认留空**）
 3. **用例写作规范**：
-   - 标题格式：`动作 + 对象 + 条件/场景`，禁用模糊词（“正常”“正确”）
+   - 标题格式：`动作 + 对象 + 条件/场景`，准确简洁，禁用模糊词（“正常”“正确”）
    - 步骤粒度：每步只做一件事，禁止多动作合并（如"输入用户名并点击登录"应拆为两步）；步骤只写操作，禁止在步骤中使用"验证""检查""确认"等验证类动词
    - 步骤编号：每条操作以 `N. ` 起始（如 `1. 打开登录页面`），对应预期结果使用**相同编号**（如 `1. 显示账号密码输入框`），编号从 1 开始连续递增，steps 与预期结果数组长度必须相等
+   - 输入数据：步骤涉及输入时，在 JSON 步骤中填写 `输入数据` 字段（或写入操作描述）；导出 Excel「步骤」列为 `步骤编号 + 操作 + 输入数据`
    - 预期结果：必须可验证，包含具体数据/状态，禁用"系统正常处理""正常显示"等模糊描述；一个步骤有多个验证点时用逗号连接写在同一条预期结果中，不拆分步骤
-   - 前置条件：仅当需要特定环境准备时填写，避免写"用户已登录"这类显而易见的内容
+   - 前置条件：仅当需要特定环境准备时填写；**默认不写入 Excel「注释」列**（注释无特殊说明则留空）
    - 业务规则扩充（[BUSINESS-RULES.md](references/BUSINESS-RULES.md)）属于合理推断范围，不受"无编造"约束限制。判定标准：补充的规则必须是该功能类型的行业通用行为（如"删除前二次确认""列表支持分页"），且不引入需求中未提及的新功能点（如需求只写"导出"，不得自行补充"支持 Excel/PDF/CSV 三种格式"）
    - 应用 `user-preferences.json` 中存储的步骤粒度、标题风格偏好
 4. 将用例组织为 JSON 数组，写入项目临时文件 `tmp/cases_<时间戳>.json`（如 `tmp/cases_20260225143022.json`），目录不存在时自动创建
   - 时间戳必须为 **14 位**：`YYYYmmddHHMMSS`（正则：`^\d{14}$`）
   - 禁止仅日期命名（如 `tmp/cases_20260226.json`）
-4. 调用 `scripts/generate_xmind.py -f tmp/cases_<时间戳>.json` 生成 XMind 文件，输出路径为 `{outputDir}/testcases_<时间戳>.xmind`（`{outputDir}` 为用户指定的输出目录）
-
+5. **按所选格式导出**（同一份 JSON；只生成用户选中的格式）：
+   - **交付文件命名**（强制）：`{需求文档名称}-测试用例.{扩展名}`
+     - `{需求文档名称}` = 本次主需求文档的文件名（去掉扩展名），如 `One CRC-客服辅助专题-20260702-V0.1.docx` → `One CRC-客服辅助专题-20260702-V0.1`
+     - 仅 Excel → `{outputDir}/{需求文档名称}-测试用例.xlsx`
+     - 仅 XMind → `{outputDir}/{需求文档名称}-测试用例.xmind`
+     - Excel + XMind → 上述两个都生成（同名不同扩展名）
+     - 多份需求文档一并生成时：以用户指定的主文档名为准；未指定则取目录内排序后的第一个需求文件名
+     - 同名文件已存在时直接覆盖（或先备份再覆盖，按项目习惯；默认覆盖）
+   - 含 `excel` → 调用 `scripts/generate_excel.py --template-id {excel_template} --req-name "{需求文档名称}" -f tmp/cases_<时间戳>.json` → `{outputDir}/{需求文档名称}-测试用例.xlsx`
+     - `{excel_template}` 取自 `project-context.json` 的 `excel_template`（如 `one-crc`）
+   - 含 `xmind` → 调用 `scripts/generate_xmind.py -f tmp/cases_<时间戳>.json` → `{outputDir}/{需求文档名称}-测试用例.xmind`
+   - 质量报告写入 `{outputDir}/质量报告/{需求文档名称}-质量报告.md`（目录不存在则自动创建；用例文件仍在 `{outputDir}/` 根下）
+   - 生成完成后在回复中列出**实际生成**的文件路径
+   - 将本次选择写回 `user-preferences.json` 的 `output_formats`
+   - 中间 JSON 仍使用 `tmp/cases_<时间戳>.json`（14 位时间戳），仅作临时文件，不作为交付命名
 ### Phase 4: 更新记忆（自学习闭环）
 
 > 完整学习规则见 [LEARNING-RULES.md](references/LEARNING-RULES.md)
@@ -454,37 +482,78 @@ Step 5: 持久化学习
 
 ## 输出格式
 
-### 测试用例 XMind
+主流程按用户选择导出 `.xlsx` 与/或 `.xmind`（同一份用例 JSON）。交付物命名强制为 **`{需求文档名称}-测试用例`**：
 
-固定节点结构（符合 XMind 导入规范）：
+| 选择 | 生成文件 |
+|------|----------|
+| 仅 Excel | `{需求文档名称}-测试用例.xlsx` |
+| 仅 XMind | `{需求文档名称}-测试用例.xmind` |
+| Excel + XMind | 上述两个都生成 |
 
-```
-根节点（项目名称）
-  └── 模块（最多8层）
-        └── tc-p0: 用例标题  /  tc: 用例标题（无优先级时）
-              ├── pc: 前置条件（非必填）
-              ├── 步骤1
-              │     └── 预期结果1
-              ├── 步骤2
-              │     └── 预期结果2
+示例：需求文档 `One CRC-客服辅助专题-20260702-V0.1.docx` → `One CRC-客服辅助专题-20260702-V0.1-测试用例.xlsx`
 
-```
+偏好保存在 `user-preferences.json` 的 `output_formats`（如 `["excel","xmind"]`）。
 
-AI 生成用例时输出的 JSON 字段：
+### 测试用例 Excel
+
+选择含 `excel` 时输出。**表头与字段填充规则由项目模板决定**，不再写死在脚本里。
+
+#### 项目模板（动态切换）
+
+模板目录：`templates/excel/<template_id>.json`
+
+| 模板 ID | 适用项目 | 说明 |
+|---------|----------|------|
+| `one-crc` | One CRC | 当前福特客服辅助项目字段规则 |
+| `_default` | 通用 | 新项目可复制后改造 |
+
+**选择优先级**：命令行 `--template-id` → `.memory/project-context.json` 的 `excel_template` → `_default`
+
+切换方式：
+- 对 AI 说：`切换 Excel 模板为 one-crc` / `使用默认 Excel 模板`
+- 或执行：`python3 scripts/memory_manager.py --action set-excel-template --template-id one-crc --project .`
+- 新项目：复制 `templates/excel/_default.json` → `你的项目.json`，改 `field_rules` 后切换
+
+当前 `one-crc` 模板字段规则：
+
+| 列序 | 表头 | 填充规则 |
+|------|------|----------|
+| 1 | `编号` | 序号：`1, 2, 3…` |
+| 2 | `名称` | ← `用例标题`；准确简洁 |
+| 3 | `项目` | 固定 `One CRC` |
+| 4 | `测试集` | `{需求名去时间戳版本号}/{模块路径}` |
+| 5 | `作者` | 留空 |
+| 6 | `优先级` | P0 / P1 / P2 / P3 |
+| 7 | `标识符` | 留空 |
+| 8 | `步骤` | `步骤编号 + 操作 + 输入数据` |
+| 9 | `注释` | 无特殊说明则留空 |
+| 10 | `创建时间` | 纯数字 `YYYYMMDD`（默认当天） |
+| 11 | `自动化类型` | 留空 |
+| 12 | `标签` | 留空 |
+| 13 | `更新人` | 留空 |
+| 14 | `更新时间` | 纯数字 `YYYYMMDD`（默认当天） |
+| 15 | `预期结果` | ← `步骤[].预期` |
+
+测试集示例：需求文件 `One CRC-客服辅助专题-20260702-V0.1.docx`  
+→ 测试集前缀 `One CRC-客服辅助专题`（去掉 `20260702`、`V0.1`）  
+→ 完整：`One CRC-客服辅助专题/人车信息插件/进线识别`
+
+AI 生成用例时输出的 JSON 字段（结构化，由脚本按当前项目模板展平）：
 
 | 字段 | 必填 | 说明 |
 |------|------|------|
-| `模块` | ✅ | 数组，最多8层，如 `["登录", "账号密码"]`。**末级目录按功能区域分组，不以单个功能点命名**，规则见下方「模块分组规则」 |
-| `用例标题` | ✅ | 格式：`动作 + 对象 + 条件/场景`，如“输入正确账号密码登录成功” |
-| `优先级` | ✅ | P0/P1/P2/P3，影响节点前缀 |
-| `需求ID` | ✅ | 关联的需求标识，如 `REQ-001`、`MOD_LOGIN_001` |
-| `设计方法` | ✅ | `EP`/`BVA`/`PV`/`ST`/`EG`/`RV`/`BS`/`RL`/`DB`/`REDIS` 之一或多个，如 `["EP", "BVA"]`、`["DB"]`、`["REDIS"]` |
-| `前置条件` | ❌ | 生成 `pc:` 子节点 |
-| `步骤` | ✅ | `[{"操作": "1. ...", "预期": "1. ..."}]`，操作与预期均以数字序号起始，同一步骤编号一致 |
+| `模块` | ✅ | 数组，最多8层。与清洗后的需求名组成「测试集」。**末级目录按功能区域分组**，规则见下方 |
+| `用例标题` | ✅ | 准确简洁：`动作 + 对象 + 条件/场景` →「名称」 |
+| `优先级` | ✅ | P0/P1/P2/P3 |
+| `需求ID` | ✅ | 追溯/质量报告用（one-crc 模板下不写入「标识符」列） |
+| `设计方法` | ✅ | 质量统计用（one-crc 下不默认写入标签/注释） |
+| `前置条件` | ❌ | XMind 可用；one-crc 下不自动进注释 |
+| `步骤` | ✅ | `[{"操作": "1. ...", "输入数据": "...", "预期": "1. ..."}]` |
+| `注释` | ❌ | 仅特殊说明时填写 |
 
 **模块分组规则**：
 
-末级目录必须按**功能区域**归类，而非按单个功能点各自建目录。同一功能区域的所有用例共用同一个末级目录节点。
+末级目录必须按**功能区域**归类，而非按单个功能点各自建目录。同一功能区域的所有用例共用同一个末级目录节点（导出后体现在「测试集」路径末级）。
 
 | 功能区域 | 末级目录名 | 包含的用例范围 |
 |----------|-----------|---------------|
@@ -523,29 +592,64 @@ AI 生成用例时输出的 JSON 字段：
   "前置条件": "用户已注册账号，且处于未登录状态",
   "步骤": [
     {"操作": "1. 打开登录页面", "预期": "1. 显示账号、密码输入框和登录按钮"},
-    {"操作": "2. 输入正确的账号和密码", "预期": "2. 输入内容正常显示，密码为密文"},
+    {"操作": "2. 输入正确的账号和密码", "输入数据": "账号=test01，密码=Pass@123", "预期": "2. 输入内容正常显示，密码为密文"},
     {"操作": "3. 点击登录按钮", "预期": "3. 登录成功，跳转到首页"}
-  ],
+  ]
 }
 ```
+
+导出后对应 Excel 行示例（one-crc 模板；需求文件名含时间戳版本号时会清洗）：
+
+| 编号 | 名称 | 项目 | 测试集 | 作者 | 优先级 | 标识符 | 步骤 | 注释 | 创建时间 | … |
+|------|------|------|--------|------|--------|--------|------|------|----------|---|
+| 1 | 输入正确账号密码登录成功 | One CRC | 登录PRD/用户登录/账号密码登录 | （空） | P0 | （空） | 1. …\\n2. …，输入数据：… | （空） | 20260724 | … |
+### 测试用例 XMind
+
+选择含 `xmind` 时，同一份 JSON 导出为 XMind，固定节点结构：
+
+```
+根节点（项目名称）
+  └── 模块（最多8层，来自 JSON「模块」）
+        └── tc-p0: 用例标题  /  tc: 用例标题（无优先级时）
+              ├── pc: 前置条件（非必填）
+              ├── 步骤1
+              │     └── 预期结果1
+              ├── 步骤2
+              │     └── 预期结果2
+              ├── rc: 备注/注释（非必填）
+              └── tag:标签（非必填；缺省可用设计方法）
+```
+
+> Excel 与 XMind 共用同一中间 JSON；字段含义见上文。XMind 直接消费结构化的 `模块` / `用例标题` / `前置条件` / `步骤`；Excel 由脚本展平为表头列。
 
 
 
 ## 脚本调用
 
-### 生成 XMind
+### 按选择生成 Excel / XMind
 ```bash
-# 时间戳格式：YYYYmmddHHMMSS
+# 中间 JSON 仍用时间戳；交付物按「需求文档名称-测试用例」命名
 TIMESTAMP=$(date +%Y%m%d%H%M%S)
+REQ_NAME="One CRC-客服辅助专题-20260702-V0.1"   # 需求文件名去掉扩展名
 mkdir -p "${SKILL_ROOT}/tmp"
-# 先将用例 JSON 写入临时文件
 cat > "${SKILL_ROOT}/tmp/cases_${TIMESTAMP}.json" << 'EOF'
 [{...}]
 EOF
-# 再生成 XMind
+# 若选择含 excel：
+python3 "${SKILL_ROOT}/scripts/generate_excel.py" \
+  --template-id "one-crc" \
+  --req-name "${REQ_NAME}" \
+  --project-path "${SKILL_ROOT}" \
+  --output "${OUTPUT_DIR}/${REQ_NAME}-测试用例.xlsx" \
+  -f "${SKILL_ROOT}/tmp/cases_${TIMESTAMP}.json"
+# 列出 / 切换模板
+python3 "${SKILL_ROOT}/scripts/generate_excel.py" --list-templates
+python3 "${SKILL_ROOT}/scripts/memory_manager.py" \
+  --action set-excel-template --template-id one-crc --project "${SKILL_ROOT}"
+# 若选择含 xmind：
 python3 "${SKILL_ROOT}/scripts/generate_xmind.py" \
   --title "项目名称" \
-  --output "${OUTPUT_DIR}/testcases_${TIMESTAMP}.xmind" \
+  --output "${OUTPUT_DIR}/${REQ_NAME}-测试用例.xmind" \
   -f "${SKILL_ROOT}/tmp/cases_${TIMESTAMP}.json"
 ```
 
@@ -556,11 +660,11 @@ python3 "${SKILL_ROOT}/scripts/memory_manager.py" \
   --action init \
   --project "${SKILL_ROOT}"
 
-# 记录本次生成历史（Phase 4 使用）
+# 记录本次生成历史（Phase 4；output 只写实际生成的文件，多文件用逗号分隔）
 python3 "${SKILL_ROOT}/scripts/memory_manager.py" \
   --action add-record \
   --project "${SKILL_ROOT}" \
-  --data '{"type":"test_case","source":"{requirementsDir}/xxx.md","output":"{outputDir}/xxx.xmind","case_count":40,"coverage_rate":"100%"}'
+  --data '{"type":"test_case","source":"{requirementsDir}/xxx.docx","output":"{outputDir}/xxx-测试用例.xlsx","case_count":40,"coverage_rate":"100%"}'
 ```
 
 ## 自学习闭环
