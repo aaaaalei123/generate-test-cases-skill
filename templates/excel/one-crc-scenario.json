@@ -1,0 +1,133 @@
+{
+  "id": "one-crc-scenario",
+  "display_name": "One CRC 场景用例",
+  "description": "One CRC 场景用例测试汇总表模板（面向客服操作人员的业务操作场景，含合并标题行）",
+  "sheet_title": "全部用例",
+  "xlsx_template": "one-crc-scenario.xlsx",
+  "header_row": 2,
+  "freeze_panes": "A3",
+  "title_row": {
+    "enabled": true,
+    "row": 1,
+    "pattern": "{req_name} — 场景用例测试汇总表",
+    "height": 36,
+    "fill": "1C3A5E",
+    "font_color": "FFFFFF",
+    "font_size": 14,
+    "bold": true,
+    "strip_req_timestamp": true,
+    "strip_req_version": true
+  },
+  "header_style": {
+    "fill": "2D5F8A",
+    "font_color": "FFFFFF",
+    "font_size": 11,
+    "bold": true,
+    "height": 36,
+    "wrap_text": true
+  },
+  "priority_colors": true,
+  "data_validation": {
+    "优先级": [
+      "P0",
+      "P1",
+      "P2"
+    ]
+  },
+  "columns": [
+    "测试编号",
+    "sow功能序号",
+    "场景归属",
+    "场景类型",
+    "场景名称",
+    "优先级",
+    "前置条件",
+    "测试步骤",
+    "预期结果",
+    "注意事项"
+  ],
+  "widths": [
+    11.16,
+    11,
+    11.5,
+    10.16,
+    22,
+    8,
+    30,
+    29.33,
+    23.16,
+    17
+  ],
+  "field_rules": {
+    "测试编号": {
+      "mode": "seq",
+      "keys": [
+        "测试编号",
+        "编号"
+      ],
+      "prefix": "SC",
+      "separator": "-",
+      "digits": 3
+    },
+    "sow功能序号": {
+      "mode": "explicit_only",
+      "keys": [
+        "sow功能序号",
+        "SOW功能序号",
+        "功能序号"
+      ]
+    },
+    "场景归属": {
+      "mode": "from",
+      "keys": [
+        "场景归属"
+      ],
+      "fallback_const": ""
+    },
+    "场景类型": {
+      "mode": "module",
+      "keys": [
+        "场景类型"
+      ],
+      "level": "first",
+      "join": "/"
+    },
+    "场景名称": {
+      "mode": "from",
+      "keys": [
+        "场景名称",
+        "场景描述",
+        "用例标题",
+        "名称"
+      ]
+    },
+    "优先级": {
+      "mode": "from",
+      "keys": [
+        "优先级"
+      ],
+      "transform": "upper"
+    },
+    "前置条件": {
+      "mode": "from",
+      "keys": [
+        "前置条件"
+      ]
+    },
+    "测试步骤": {
+      "mode": "steps",
+      "include_input_data": true
+    },
+    "预期结果": {
+      "mode": "expected"
+    },
+    "注意事项": {
+      "mode": "explicit_only",
+      "keys": [
+        "注意事项",
+        "注释",
+        "备注"
+      ]
+    }
+  }
+}

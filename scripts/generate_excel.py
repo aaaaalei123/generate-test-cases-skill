@@ -288,10 +288,35 @@ def apply_field_rule(col: str, rule: dict, case: dict, index: int, ctx: dict) ->
     if mode == 'const':
         return str(rule.get('value') or '')
     if mode == 'seq':
-        explicit = _first_key(case, ['编号', '用例编号', '序号'])
-        return explicit or str(index)
+        explicit = _first_key(case, rule.get('keys') or ['编号', '用例编号', '序号'])
+        if explicit:
+            return explicit
+        digits = int(rule.get('digits') or 0)
+        number = str(index).zfill(digits) if digits > 0 else str(index)
+        prefix = str(rule.get('prefix') or '')
+        if not prefix:
+            return number
+        return f"{prefix}{rule.get('separator', '')}{number}"
     if mode == 'suite':
         return _build_suite(case, ctx.get('req_name', ''), rule)
+    if mode == 'module':
+        explicit = _first_key(case, rule.get('keys') or [])
+        if explicit:
+            return explicit
+        modules = case.get('模块') or case.get('模块名称') or []
+        if isinstance(modules, str):
+            modules = [modules]
+        modules = [str(m).strip() for m in modules if str(m).strip()]
+        if not modules:
+            return ''
+        level = rule.get('level', 'all')
+        if level in ('first', 0, '0'):
+            return modules[0]
+        if level in ('last', -1, '-1'):
+            return modules[-1]
+        if isinstance(level, int) and -len(modules) <= level < len(modules):
+            return modules[level]
+        return str(rule.get('join') or '/').join(modules)
     if mode == 'steps':
         include_input = bool(rule.get('include_input_data', True))
         if isinstance(case.get('步骤'), list):
@@ -373,6 +398,17 @@ def normalize_case(case: dict, index: int, template_cfg: dict,
 
 # ── Excel 写出 ───────────────────────────────────────────────────────────────
 
+def _resolve_xlsx_base(template_cfg: dict):
+    """模板配置的 xlsx 样式基底（保留原表标题行/配色/列宽等格式）。"""
+    name = str((template_cfg or {}).get('xlsx_template') or '').strip()
+    if not name:
+        return None
+    path = Path(name)
+    if not path.is_absolute():
+        path = TEMPLATES_DIR / name
+    return path if path.exists() else None
+
+
 def learn_template(template_path: str) -> dict:
     """学习用户 xlsx 表头结构，返回 schema（兼容旧能力）。"""
     wb = load_workbook(template_path)
@@ -395,22 +431,68 @@ def learn_template(template_path: str) -> dict:
     return schema
 
 
-def _write_header(ws, columns, widths):
-    header_font = Font(bold=True, color='FFFFFF', size=11)
-    header_fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+def _apply_widths(ws, columns, widths):
+    for i, width in enumerate(widths or []):
+        if i < len(columns) and width:
+            ws.column_dimensions[get_column_letter(i + 1)].width = width
+
+
+def _write_header(ws, columns, widths, style: dict = None, header_row: int = 1):
+    style = style or {}
+    header_font = Font(
+        bold=bool(style.get('bold', True)),
+        color=str(style.get('font_color') or 'FFFFFF'),
+        size=style.get('font_size') or 11,
+    )
+    fill_color = str(style.get('fill') or '4472C4')
+    header_fill = PatternFill(start_color=fill_color, end_color=fill_color, fill_type='solid')
     border = Border(
         left=Side(style='thin'), right=Side(style='thin'),
         top=Side(style='thin'), bottom=Side(style='thin')
     )
     for col, name in enumerate(columns, 1):
-        cell = ws.cell(row=1, column=col, value=name)
+        cell = ws.cell(row=header_row, column=col, value=name)
         cell.font = header_font
         cell.fill = header_fill
-        cell.alignment = Alignment(horizontal='center', vertical='center')
+        cell.alignment = Alignment(
+            horizontal='center', vertical='center',
+            wrap_text=bool(style.get('wrap_text', False)),
+        )
         cell.border = border
-    for i, width in enumerate(widths):
-        if i < len(columns):
-            ws.column_dimensions[get_column_letter(i + 1)].width = width
+    if style.get('height'):
+        ws.row_dimensions[header_row].height = style['height']
+    _apply_widths(ws, columns, widths)
+
+
+def _write_title_row(ws, columns, cfg: dict, req_name: str):
+    """写合并的报表大标题行（如「XXX — 场景用例测试汇总表」）。"""
+    row = int(cfg.get('row') or 1)
+    clean_req = strip_req_name(
+        req_name,
+        strip_timestamp=bool(cfg.get('strip_req_timestamp', True)),
+        strip_version=bool(cfg.get('strip_req_version', True)),
+    )
+    text = str(cfg.get('pattern') or '{req_name}').replace('{req_name}', clean_req).strip(' —-')
+    target = f'A{row}:{get_column_letter(max(1, len(columns)))}{row}'
+    existing = [str(r) for r in ws.merged_cells.ranges]
+    for rng in list(ws.merged_cells.ranges):
+        if rng.min_row == row and rng.max_row == row and str(rng) != target:
+            ws.unmerge_cells(str(rng))
+            existing.remove(str(rng))
+    if len(columns) > 1 and target not in existing:
+        ws.merge_cells(target)
+
+    cell = ws.cell(row=row, column=1, value=text)
+    fill_color = str(cfg.get('fill') or '1C3A5E')
+    cell.font = Font(
+        bold=bool(cfg.get('bold', True)),
+        color=str(cfg.get('font_color') or 'FFFFFF'),
+        size=cfg.get('font_size') or 14,
+    )
+    cell.fill = PatternFill(start_color=fill_color, end_color=fill_color, fill_type='solid')
+    cell.alignment = Alignment(horizontal='center', vertical='center')
+    if cfg.get('height'):
+        ws.row_dimensions[row].height = cfg['height']
 
 
 def _build_col_index(columns):
@@ -423,19 +505,25 @@ def _build_col_index(columns):
     return col_index
 
 
-def add_data_validation(ws, start_row: int, end_row: int, col_index: dict):
-    if '优先级' in col_index:
-        priority_col = col_index['优先级']
-        priority_dv = DataValidation(type='list', formula1='"P0,P1,P2,P3"', allow_blank=True)
-        ws.add_data_validation(priority_dv)
+DEFAULT_DATA_VALIDATION = {
+    '优先级': ['P0', 'P1', 'P2', 'P3'],
+    '自动化类型': ['手工', '半自动', '自动'],
+}
+
+
+def add_data_validation(ws, start_row: int, end_row: int, col_index: dict, spec: dict = None):
+    spec = spec if spec is not None else DEFAULT_DATA_VALIDATION
+    for col_name, options in spec.items():
+        if col_name not in col_index or not options:
+            continue
+        formula = '"{}"'.format(','.join(str(o) for o in options))
+        if len(formula) > 255:
+            continue
+        dv = DataValidation(type='list', formula1=formula, allow_blank=True)
+        ws.add_data_validation(dv)
+        target_col = col_index[col_name]
         for row in range(start_row, end_row + 1):
-            priority_dv.add(ws.cell(row=row, column=priority_col))
-    if '自动化类型' in col_index:
-        auto_col = col_index['自动化类型']
-        auto_dv = DataValidation(type='list', formula1='"手工,半自动,自动"', allow_blank=True)
-        ws.add_data_validation(auto_dv)
-        for row in range(start_row, end_row + 1):
-            auto_dv.add(ws.cell(row=row, column=auto_col))
+            dv.add(ws.cell(row=row, column=target_col))
 
 
 def apply_priority_colors(ws, start_row: int, end_row: int, col_index: dict):
@@ -582,15 +670,23 @@ def generate_excel(cases: list, output_path: str, project: str = '', author: str
         for idx, case in enumerate(cases, 1)
     ]
 
-    if template and Path(template).exists():
-        wb = load_workbook(template)
+    header_row = int(template_cfg.get('header_row') or 1)
+    title_cfg = template_cfg.get('title_row') or {}
+    base_xlsx = Path(template) if (template and Path(template).exists()) else _resolve_xlsx_base(template_cfg)
+
+    if base_xlsx:
+        wb = load_workbook(base_xlsx)
         ws = wb.active
-        columns = [cell.value for cell in ws[1] if cell.value]
-        start_row = 2
-        for row in ws.iter_rows(min_row=start_row, max_row=ws.max_row):
-            for cell in row:
-                cell.value = None
-        widths = template_cfg.get('widths') or DEFAULT_WIDTHS
+        columns = [str(cell.value).strip() for cell in ws[header_row] if cell.value]
+        if not columns:
+            columns = list(template_cfg.get('columns') or DEFAULT_COLUMNS)
+        start_row = header_row + 1
+        if ws.max_row >= start_row:
+            for row in ws.iter_rows(min_row=start_row, max_row=ws.max_row):
+                for cell in row:
+                    cell.value = None
+        widths = template_cfg.get('widths') or []
+        _apply_widths(ws, columns, widths)
     else:
         if schema:
             columns = schema.get('columns', template_cfg.get('columns', DEFAULT_COLUMNS))
@@ -600,11 +696,15 @@ def generate_excel(cases: list, output_path: str, project: str = '', author: str
             widths = template_cfg.get('widths') or DEFAULT_WIDTHS
         if len(widths) < len(columns):
             widths = list(widths) + [12] * (len(columns) - len(widths))
-        start_row = 2
+        start_row = header_row + 1
         wb = Workbook()
         ws = wb.active
-        ws.title = '测试用例'
-        _write_header(ws, columns, widths)
+        ws.title = template_cfg.get('sheet_title') or '测试用例'
+        _write_header(ws, columns, widths,
+                      style=template_cfg.get('header_style'), header_row=header_row)
+
+    if title_cfg.get('enabled'):
+        _write_title_row(ws, columns, title_cfg, req_name)
 
     col_index = _build_col_index(columns)
     border = Border(
@@ -620,9 +720,10 @@ def generate_excel(cases: list, output_path: str, project: str = '', author: str
                 cell.border = border
 
     end_row = start_row + len(rows) - 1 if rows else start_row
-    add_data_validation(ws, start_row, end_row, col_index)
-    apply_priority_colors(ws, start_row, end_row, col_index)
-    ws.freeze_panes = 'A2'
+    add_data_validation(ws, start_row, end_row, col_index, template_cfg.get('data_validation'))
+    if template_cfg.get('priority_colors', True):
+        apply_priority_colors(ws, start_row, end_row, col_index)
+    ws.freeze_panes = template_cfg.get('freeze_panes') or f'A{start_row}'
 
     if traceability:
         covered_count, total_req_count = create_traceability_sheet(wb, cases, requirements)
