@@ -123,7 +123,7 @@
 | 业务通用规则（金额精度、时区等） | `references/BUSINESS-RULES.md` | 金融 vs 电商 vs SaaS 各自不同 |
 | 模块命名风格 | `.memory/user-preferences.json` 自动学习 | 或手动初始化 |
 | 默认导出格式（Excel / XMind） | `.memory/user-preferences.json` 的 `output_formats` | 也可在生成时口头指定 |
-| Excel 字段模板（按项目） | `templates/excel/<id>.json` + `project-context.excel_template` | 换项目切换模板即可 |
+| Excel 字段模板（按项目） | `templates/excel/<id>.json`（可配同名 `.xlsx` 样式基底）+ `project-context.excel_template` | 换项目切换模板即可；细则见 `templates/excel/README.md` |
 
 **多项目 / 多公司隔离**：
 
@@ -240,9 +240,11 @@ generate-test-cases/
 │   └── memory_manager.py          # 管理 .memory/ 下的记忆文件（读写/清理/重置）
 │
 ├── templates/excel/               # 📦 按项目切换的 Excel 字段模板
-│   ├── one-crc.json               # One CRC 项目模板
-│   ├── _default.json              # 通用默认模板（新项目可复制改造）
-│   └── README.md                  # 模板说明与 field_rules 手册
+│   ├── one-crc.json               # One CRC 功能用例模板（15 列）
+│   ├── one-crc-scenario.json      # One CRC 场景用例汇总表模板（10 列）
+│   ├── one-crc-scenario.xlsx      # 场景用例样式基底（合并大标题 + 表头配色）
+│   ├── _default.json              # 通用默认模板；新项目可复制改造
+│   └── README.md                  # 模板说明、field_rules 与表格级配置手册
 │
 ├── .memory/                       # 🧠 运行时记忆（首次运行自动生成）
 │   ├── project-context.json       # 项目基本信息：需求目录、输出目录、excel_template
@@ -284,27 +286,31 @@ generate-test-cases/
 
 ### Excel 表头（按项目模板动态）
 
-表头与填充规则来自 `templates/excel/<template_id>.json`，由 `.memory/project-context.json` 的 `excel_template` 选择（当前默认 `one-crc`）。
+表头与填充规则来自 `templates/excel/<template_id>.json`，由 `.memory/project-context.json` 的 `excel_template` 选择（当前默认 `one-crc`）。完整字段规则与表格级配置见 [`templates/excel/README.md`](templates/excel/README.md)。
+
+| 模板 ID | 用途 | 要点 |
+|---------|------|------|
+| `one-crc` | 功能用例 | 15 列；表头在第 1 行；项目固定 `One CRC`；测试集=`需求名(去时间戳/版本号)/模块`；日期 `YYYYMMDD` |
+| `one-crc-scenario` | 场景用例测试汇总表 | 10 列；第 1 行合并大标题、表头在第 2 行；基于 `one-crc-scenario.xlsx` 保留原表样式 |
+| `_default` | 通用默认 | 新项目可复制改造 |
 
 | 操作 | 怎么做 |
 |------|--------|
 | 查看可用模板 | 对 AI 说「列出 Excel 模板」，或 `python3 scripts/generate_excel.py --list-templates` |
-| 切换项目模板 | 「切换 Excel 模板为 xxx」或 `memory_manager.py --action set-excel-template --template-id xxx` |
-| 新增项目模板 | 复制 `templates/excel/_default.json` 改字段规则后切换 |
-
-`one-crc` 当前规则摘要：项目固定 `One CRC`；测试集=`需求名(去时间戳/版本号)/模块`；作者/标识符/自动化类型/标签/更新人留空；日期 `YYYYMMDD`。
+| 切换项目模板 | 「切换 Excel 模板为 one-crc-scenario」或 `memory_manager.py --action set-excel-template --template-id one-crc-scenario` |
+| 新增项目模板 | 复制 `templates/excel/_default.json` 改字段规则后切换；需要保留配色时再放同名 `.xlsx` 并配置 `xlsx_template` |
 
 ### 用例 JSON 字段（生成中间态）
 
-| 字段 | 必填 | 说明 | Excel（one-crc） | XMind |
-|------|------|------|------------------|-------|
-| `模块` | ✅ | 数组，最多 8 层 | 测试集后缀 | 模块树节点 |
-| `用例标题` | ✅ | 动作 + 对象 + 条件/场景 | 名称 | `tc-pN:` 标题 |
-| `优先级` | ✅ | P0 / P1 / P2 / P3 | 优先级 | 节点前缀 |
-| `需求ID` | ✅ | 关联的需求标识（追溯用） | 不导出 | （追溯用） |
-| `设计方法` | ✅ | 10 种方法之一或多个 | 不默认导出 | 可作 tag |
-| `前置条件` | ❌ | 特定环境准备 | 不默认进注释 | `pc:` 节点 |
-| `步骤` | ✅ | 操作 + 可选输入数据 + 预期 | 步骤 / 预期结果 | 步骤→预期子树 |
+| 字段 | 必填 | 说明 | Excel（one-crc） | Excel（one-crc-scenario） | XMind |
+|------|------|------|------------------|---------------------------|-------|
+| `模块` | ✅ | 数组，最多 8 层 | 测试集后缀 | `场景类型`（取首层） | 模块树节点 |
+| `用例标题` | ✅ | 动作 + 对象 + 条件/场景 | 名称 | `场景名称` | `tc-pN:` 标题 |
+| `优先级` | ✅ | P0 / P1 / P2 / P3 | 优先级 | 优先级（P0–P2） | 节点前缀 |
+| `需求ID` | ✅ | 关联的需求标识（追溯用） | 不导出 | 不导出 | （追溯用） |
+| `设计方法` | ✅ | 10 种方法之一或多个 | 不默认导出 | 不默认导出 | 可作 tag |
+| `前置条件` | ❌ | 特定环境准备 | 不默认进注释 | `前置条件` | `pc:` 节点 |
+| `步骤` | ✅ | 操作 + 可选输入数据 + 预期 | 步骤 / 预期结果 | `测试步骤` / `预期结果` | 步骤→预期子树 |
 
 ---
 
