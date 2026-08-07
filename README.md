@@ -241,7 +241,7 @@ generate-test-cases/
 │
 ├── templates/excel/               # 📦 按项目切换的 Excel 字段模板
 │   ├── one-crc.json               # One CRC 功能用例模板（15 列）
-│   ├── one-crc-scenario.json      # One CRC 场景用例汇总表模板（10 列）
+│   ├── one-crc-scenario.json      # One CRC 场景用例汇总表模板（9 列）
 │   ├── one-crc-scenario.xlsx      # 场景用例样式基底（合并大标题 + 表头配色）
 │   ├── _default.json              # 通用默认模板；新项目可复制改造
 │   └── README.md                  # 模板说明、field_rules 与表格级配置手册
@@ -282,7 +282,23 @@ generate-test-cases/
 例：`One CRC-客服辅助专题-20260702-V0.1.docx` → `One CRC-客服辅助专题-20260702-V0.1-测试用例.xlsx`  
 质量报告：`{outputDir}/质量报告/{需求文档名称}-质量报告.md`（用例输出目录下自动新建 `质量报告` 文件夹）
 
-偏好写入 `.memory/user-preferences.json` 的 `output_formats`（如 `["excel"]`、`["xmind"]`、`["excel","xmind"]`），下次生成会作为默认建议。
+偏好写入 `.memory/user-preferences.json` 的 `output_formats`（如 `["excel"]`、`["xmind"]`、`["excel","xmind"]`），下次生成会作为默认建议。完整偏好 Schema 见 [`references/MEMORY-SCHEMA.md`](references/MEMORY-SCHEMA.md)。
+
+### 已固化的常用偏好（摘要）
+
+| 偏好键 | 作用 |
+|--------|------|
+| `docx_skip_strikethrough` | Word 删除线/双删除线视为废弃，提取时跳过，不得写入用例 |
+| `case_ordering` | 同模块用例必须连续；列表内顺序：展示 → 筛选 → 操作 → 特别约束 |
+| `field_list_separator` | 多字段名之间用顿号「、」分隔 |
+| `list_case_split` | 列表类需求拆成「展示 / 筛选 / 操作」多条独立用例 |
+| `prd_image_parsing` | 内嵌原型图强制识别；展示类以图为准、规则以正文为准 |
+| `no_fabrication` | 严格无编造，不引入 PRD/原型未写明的能力 |
+| `test_case_type_routing` | 功能用例 → `one-crc`；操作人员/客服场景用例 → `one-crc-scenario`；未指定则询问 |
+| `scenario_case_mode` | 场景用例模式：9 列（无「场景归属」）、优先级不加底色、`sow功能序号` 在最后、`sow_column=match_when_clear` |
+| `sow_matching` | SOW 仅直接对应才填；无对应留空；禁止牵强；匹配清单 Markdown 写入 `match_list_dir`（默认「SOW匹配清单」文件夹） |
+
+对 AI 说「查看偏好」可列出当前 `.memory/user-preferences.json` 内容。
 
 ### Excel 表头（按项目模板动态）
 
@@ -291,7 +307,7 @@ generate-test-cases/
 | 模板 ID | 用途 | 要点 |
 |---------|------|------|
 | `one-crc` | 功能用例 | 15 列；表头在第 1 行；项目固定 `One CRC`；测试集=`需求名(去时间戳/版本号)/模块`；日期 `YYYYMMDD` |
-| `one-crc-scenario` | 场景用例测试汇总表 | 10 列；第 1 行合并大标题、表头在第 2 行；基于 `one-crc-scenario.xlsx` 保留原表样式 |
+| `one-crc-scenario` | 场景用例测试汇总表 | 9 列：测试编号 → 场景类型 → 场景名称 → 优先级 → 前置条件 → 测试步骤 → 预期结果 → 注意事项 → sow功能序号；无场景归属；优先级不加底色；第 1 行合并大标题、表头在第 2 行 |
 | `_default` | 通用默认 | 新项目可复制改造 |
 
 | 操作 | 怎么做 |
@@ -306,11 +322,12 @@ generate-test-cases/
 |------|------|------|------------------|---------------------------|-------|
 | `模块` | ✅ | 数组，最多 8 层 | 测试集后缀 | `场景类型`（取首层） | 模块树节点 |
 | `用例标题` | ✅ | 动作 + 对象 + 条件/场景 | 名称 | `场景名称` | `tc-pN:` 标题 |
-| `优先级` | ✅ | P0 / P1 / P2 / P3 | 优先级 | 优先级（P0–P2） | 节点前缀 |
+| `优先级` | ✅ | P0 / P1 / P2 / P3 | 优先级 | 优先级（P0–P2，不加底色） | 节点前缀 |
 | `需求ID` | ✅ | 关联的需求标识（追溯用） | 不导出 | 不导出 | （追溯用） |
 | `设计方法` | ✅ | 10 种方法之一或多个 | 不默认导出 | 不默认导出 | 可作 tag |
 | `前置条件` | ❌ | 特定环境准备 | 不默认进注释 | `前置条件` | `pc:` 节点 |
 | `步骤` | ✅ | 操作 + 可选输入数据 + 预期 | 步骤 / 预期结果 | `测试步骤` / `预期结果` | 步骤→预期子树 |
+| `sow功能序号` | ❌ | SOW 编号；规则见偏好 `sow_matching` | 不导出 | 最后一列；仅直接对应才填 | 不导出 |
 
 ---
 

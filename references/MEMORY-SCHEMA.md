@@ -103,7 +103,7 @@
 
 ### user-preferences.json
 
-用户交互偏好，自动记忆操作习惯。
+用户交互偏好，自动记忆操作习惯。除基础字段外，可按项目追加结构化偏好（如场景用例、SOW 匹配、解析约束）；未知键应保留，勿在重置外清空。
 
 ```json
 {
@@ -120,6 +120,54 @@
   "default_tag": "C端",
   "step_granularity": "fine | normal | coarse",
   "title_style": null,
+  "docx_skip_strikethrough": {
+    "enabled": true,
+    "required": true,
+    "description": "Word 删除线/双删除线视为已废弃，extract_text.py 跳过，不得写入用例"
+  },
+  "case_ordering": {
+    "enabled": true,
+    "required": true,
+    "list_internal_order": ["展示", "筛选", "操作", "特别约束"]
+  },
+  "field_list_separator": {
+    "enabled": true,
+    "separator": "、"
+  },
+  "list_case_split": {
+    "enabled": true,
+    "pattern": ["展示", "筛选", "操作"]
+  },
+  "test_case_type_routing": {
+    "functional_template": "one-crc",
+    "operator_template": "one-crc-scenario",
+    "when_unspecified": "ask"
+  },
+  "scenario_case_mode": {
+    "enabled": true,
+    "excel_template": "one-crc-scenario",
+    "sow_column": "match_when_clear",
+    "excel_columns": ["测试编号", "场景类型", "场景名称", "优先级", "前置条件", "测试步骤", "预期结果", "注意事项", "sow功能序号"],
+    "priority_colors": false,
+    "no_场景归属_column": true,
+    "sow_column_position": "last"
+  },
+  "sow_matching": {
+    "enabled": true,
+    "excel_column": "sow功能序号",
+    "match_key": "场景名称",
+    "separator": "、",
+    "match_list_dir": "{场景用例输出目录}/SOW匹配清单",
+    "match_list_naming": "{专题名}-场景测试用例-SOW匹配副本-匹配清单.md",
+    "principles": [
+      "仅直接对应才填写",
+      "无对应留空",
+      "禁止牵强挂靠",
+      "多序号用顿号连接",
+      "匹配结果默认写副本",
+      "匹配清单 Markdown 放入 SOW匹配清单 文件夹"
+    ]
+  },
   "updated_at": "ISO datetime"
 }
 ```
@@ -136,6 +184,30 @@
 | `default_tag` | 上次选择的标签值，下次可作为默认建议 |
 | `step_granularity` | 用例步骤粒度：`fine` 细化 / `normal` 默认 / `coarse` 粗略 |
 | `title_style` | 用户偏好的用例标题风格（如“输入X，结果Y”），null 表示未设置 |
+| `docx_skip_strikethrough` | Word 删除线内容一律跳过（强制）；与 `scripts/extract_text.py` 行为一致 |
+| `case_ordering` | 同模块用例连续；列表内顺序：展示 → 筛选 → 操作 → 特别约束 |
+| `field_list_separator` | 多字段列举分隔符，默认顿号「、」 |
+| `list_case_split` | 列表类需求拆成「展示 / 筛选 / 操作」多条独立用例 |
+| `prd_image_parsing` | 内嵌原型图必须识别；展示类字段以图为准、规则以正文为准 |
+| `prd_special_rules_as_cases` | PRD 特别写明的约束拆成独立用例 |
+| `no_fabrication` | 严格无编造：不得引入 PRD/原型未写明的能力 |
+| `test_case_type_routing` | 功能用例 ↔ `one-crc` / 操作人员场景用例 ↔ `one-crc-scenario`；未指定时询问 |
+| `scenario_case_mode` | 场景用例模式：模板、列序、正向覆盖率、不产出异常场景、`sow_column=match_when_clear` 等 |
+| `sow_matching` | SOW 匹配偏好：仅直接对应填写；`name_to_sow` / `do_not_force_map`；匹配清单写入 `match_list_dir` |
+
+**`sow_matching` 常用子字段**：
+
+| 子字段 | 说明 |
+|--------|------|
+| `enabled` | 是否启用 SOW 匹配 |
+| `match_key` | 匹配主键，默认 `场景名称`（跨 Sheet 统一，不按 SC 编号） |
+| `separator` | 多 SOW 序号连接符，默认「、」 |
+| `principles` | 匹配原则文案列表 |
+| `do_not_force_map` | 禁止牵强挂靠的场景类型提示 |
+| `name_to_sow` | 场景名称 → SOW 序号对照（无匹配为 `""`） |
+| `match_list_dir` | 匹配清单 Markdown 目录（默认场景用例目录下「SOW匹配清单」） |
+| `match_list_naming` | 清单命名：`{专题名}-场景测试用例-SOW匹配副本-匹配清单.md` |
+| `match_lists` | 专题 → 清单路径索引 |
 
 ### ambiguity-decisions.json
 

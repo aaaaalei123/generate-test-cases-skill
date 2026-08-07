@@ -221,6 +221,12 @@ questions:
 - `output_formats`: 导出格式偏好（excel / xmind），作为 Phase 2.8.3 默认建议
 - `default_output_dir`: 用例输出目录默认值
 - `default_tag`: 上次选择的标签值，作为建议选项
+- `docx_skip_strikethrough` / `prd_image_parsing` / `no_fabrication`：解析与用例边界约束
+- `case_ordering` / `field_list_separator` / `list_case_split`：用例顺序与字段写法
+- `test_case_type_routing` / `scenario_case_mode`：功能用例 vs 场景用例路由与场景列规则
+- `sow_matching`：场景用例 SOW 序号匹配（仅直接对应；清单写入 `match_list_dir`）
+
+完整字段定义见 [MEMORY-SCHEMA.md](MEMORY-SCHEMA.md)。
 
 ### 歧义决策复用
 

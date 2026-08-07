@@ -7,7 +7,7 @@
 | 模板 ID | 文件 | 说明 |
 |---------|------|------|
 | `one-crc` | `one-crc.json` | One CRC 项目功能用例（15 列，表头在第 1 行） |
-| `one-crc-scenario` | `one-crc-scenario.json` + `one-crc-scenario.xlsx` | One CRC 场景用例测试汇总表（10 列，第 1 行合并大标题，表头在第 2 行） |
+| `one-crc-scenario` | `one-crc-scenario.json` + `one-crc-scenario.xlsx` | One CRC 场景用例测试汇总表（9 列：测试编号→…→注意事项→sow功能序号；无场景归属；优先级不加底色；第 1 行合并大标题，表头在第 2 行） |
 | `_default` | `_default.json` | 通用默认；新项目可复制改造 |
 
 ## 如何切换

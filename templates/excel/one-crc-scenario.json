@@ -26,7 +26,7 @@
     "height": 36,
     "wrap_text": true
   },
-  "priority_colors": true,
+  "priority_colors": false,
   "data_validation": {
     "优先级": [
       "P0",
@@ -36,27 +36,25 @@
   },
   "columns": [
     "测试编号",
-    "sow功能序号",
-    "场景归属",
     "场景类型",
     "场景名称",
     "优先级",
     "前置条件",
     "测试步骤",
     "预期结果",
-    "注意事项"
+    "注意事项",
+    "sow功能序号"
   ],
   "widths": [
     11.16,
-    11,
-    11.5,
     10.16,
     22,
     8,
     30,
     29.33,
     23.16,
-    17
+    17,
+    11
   ],
   "field_rules": {
     "测试编号": {
@@ -68,21 +66,6 @@
       "prefix": "SC",
       "separator": "-",
       "digits": 3
-    },
-    "sow功能序号": {
-      "mode": "explicit_only",
-      "keys": [
-        "sow功能序号",
-        "SOW功能序号",
-        "功能序号"
-      ]
-    },
-    "场景归属": {
-      "mode": "from",
-      "keys": [
-        "场景归属"
-      ],
-      "fallback_const": ""
     },
     "场景类型": {
       "mode": "module",
@@ -127,6 +110,14 @@
         "注意事项",
         "注释",
         "备注"
+      ]
+    },
+    "sow功能序号": {
+      "mode": "explicit_only",
+      "keys": [
+        "sow功能序号",
+        "SOW功能序号",
+        "功能序号"
       ]
     }
   }

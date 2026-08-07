@@ -43,6 +43,11 @@
 | 步骤粒度 | 操作步骤合并 or 拆分 |
 | 模块层级深度 | 最多 3 层 / 最多 5 层 |
 | 预期结果风格 | 每步一条 / 汇总写 |
+| 用例类型路由 | 功能用例 / 操作人员场景用例 → 对应 Excel 模板 |
+| 场景用例列规则 | 去掉场景归属、优先级不加底色、sow 列置末且仅明确匹配才填 |
+| SOW 匹配规则 | `sow_matching`：直接对应才填、禁止牵强、匹配清单目录 |
+| Word 删除线 | `docx_skip_strikethrough`：删除线正文不进用例 |
+| 用例排序 / 字段分隔 | `case_ordering`、`field_list_separator`、`list_case_split` |
 
 ---
 

@@ -437,6 +437,20 @@ def _apply_widths(ws, columns, widths):
             ws.column_dimensions[get_column_letter(i + 1)].width = width
 
 
+def _clear_cells_beyond_columns(ws, row: int, n_columns: int, max_scan: int = 30):
+    """清除列数之外的残留表头/标题单元格（旧模板多出的底色空列）。"""
+    blank_font = Font()
+    blank_fill = PatternFill(fill_type=None)
+    blank_border = Border()
+    for col in range(n_columns + 1, n_columns + max_scan + 1):
+        cell = ws.cell(row=row, column=col)
+        cell.value = None
+        cell.font = blank_font
+        cell.fill = blank_fill
+        cell.border = blank_border
+        cell.alignment = Alignment()
+
+
 def _write_header(ws, columns, widths, style: dict = None, header_row: int = 1):
     style = style or {}
     header_font = Font(
@@ -459,6 +473,7 @@ def _write_header(ws, columns, widths, style: dict = None, header_row: int = 1):
             wrap_text=bool(style.get('wrap_text', False)),
         )
         cell.border = border
+    _clear_cells_beyond_columns(ws, header_row, len(columns))
     if style.get('height'):
         ws.row_dimensions[header_row].height = style['height']
     _apply_widths(ws, columns, widths)
@@ -674,28 +689,31 @@ def generate_excel(cases: list, output_path: str, project: str = '', author: str
     title_cfg = template_cfg.get('title_row') or {}
     base_xlsx = Path(template) if (template and Path(template).exists()) else _resolve_xlsx_base(template_cfg)
 
+    if schema:
+        columns = list(schema.get('columns') or template_cfg.get('columns') or DEFAULT_COLUMNS)
+        widths = schema.get('widths') or template_cfg.get('widths') or DEFAULT_WIDTHS
+    else:
+        columns = list(template_cfg.get('columns') or DEFAULT_COLUMNS)
+        widths = template_cfg.get('widths') or DEFAULT_WIDTHS
+    if not columns:
+        columns = list(DEFAULT_COLUMNS)
+    if len(widths) < len(columns):
+        widths = list(widths) + [12] * (len(columns) - len(widths))
+
     if base_xlsx:
         wb = load_workbook(base_xlsx)
         ws = wb.active
-        columns = [str(cell.value).strip() for cell in ws[header_row] if cell.value]
-        if not columns:
-            columns = list(template_cfg.get('columns') or DEFAULT_COLUMNS)
+        # JSON 列定义为准；重写表头并清掉旧模板多出的空表头底色
         start_row = header_row + 1
         if ws.max_row >= start_row:
             for row in ws.iter_rows(min_row=start_row, max_row=ws.max_row):
                 for cell in row:
                     cell.value = None
-        widths = template_cfg.get('widths') or []
-        _apply_widths(ws, columns, widths)
+        _write_header(ws, columns, widths,
+                      style=template_cfg.get('header_style'), header_row=header_row)
+        if title_cfg.get('enabled'):
+            _clear_cells_beyond_columns(ws, int(title_cfg.get('row') or 1), len(columns))
     else:
-        if schema:
-            columns = schema.get('columns', template_cfg.get('columns', DEFAULT_COLUMNS))
-            widths = schema.get('widths', template_cfg.get('widths', DEFAULT_WIDTHS))
-        else:
-            columns = template_cfg.get('columns') or DEFAULT_COLUMNS
-            widths = template_cfg.get('widths') or DEFAULT_WIDTHS
-        if len(widths) < len(columns):
-            widths = list(widths) + [12] * (len(columns) - len(widths))
         start_row = header_row + 1
         wb = Workbook()
         ws = wb.active
@@ -705,6 +723,7 @@ def generate_excel(cases: list, output_path: str, project: str = '', author: str
 
     if title_cfg.get('enabled'):
         _write_title_row(ws, columns, title_cfg, req_name)
+        _clear_cells_beyond_columns(ws, int(title_cfg.get('row') or 1), len(columns))
 
     col_index = _build_col_index(columns)
     border = Border(
