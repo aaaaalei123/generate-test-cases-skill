@@ -30,10 +30,10 @@ TEMPLATES_DIR = SKILL_ROOT / 'templates' / 'excel'
 DEFAULT_TEMPLATE_ID = '_default'
 
 DEFAULT_COLUMNS = [
-    '编号', '名称', '项目', '测试集', '作者', '优先级', '标识符',
-    '步骤', '注释', '创建时间', '自动化类型', '标签', '更新人', '更新时间', '预期结果',
+    '编号', '名称', '项目', '测试集', '优先级',
+    '步骤', '预期结果', '是否通过', '标签', '注释',
 ]
-DEFAULT_WIDTHS = [10, 36, 16, 36, 10, 8, 14, 45, 28, 12, 12, 16, 10, 12, 45]
+DEFAULT_WIDTHS = [10, 36, 16, 36, 10, 8, 45, 28, 45, 14, 12, 12, 16, 10, 12]
 
 PRIORITY_COLORS = {
     'P0': 'FF0000',
@@ -324,8 +324,20 @@ def apply_field_rule(col: str, rule: dict, case: dict, index: int, ctx: dict) ->
             return steps_text
         return str(case.get('步骤') or '').strip()
     if mode == 'expected':
-        expected = str(case.get('预期结果') or '').strip()
-        if expected:
+        raw_expected = case.get('预期结果')
+        if isinstance(raw_expected, list):
+            parts = []
+            for idx, item in enumerate(raw_expected, 1):
+                text = str(item or '').strip()
+                if not text:
+                    continue
+                if not (text[0].isdigit() and ('.' in text[:4] or '、' in text[:4])):
+                    text = f'{idx}. {text}'
+                parts.append(text)
+            if parts:
+                return '\n'.join(parts)
+        expected = str(raw_expected or '').strip()
+        if expected and not expected.startswith('['):
             return expected
         if isinstance(case.get('步骤'), list):
             _, expected_text = _flatten_steps(case.get('步骤'), include_input_data=True)

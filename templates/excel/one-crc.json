@@ -3,10 +3,10 @@
   "display_name": "One CRC",
   "description": "One CRC 客服辅助项目 Excel 导出模板",
   "columns": [
-    "编号", "名称", "项目", "测试集", "作者", "优先级", "标识符",
-    "步骤", "注释", "创建时间", "自动化类型", "标签", "更新人", "更新时间", "预期结果"
+    "编号", "名称", "项目", "测试集", "优先级",
+    "步骤", "预期结果", "是否通过", "标签", "注释"
   ],
-  "widths": [10, 36, 12, 36, 10, 8, 12, 45, 20, 12, 12, 12, 10, 12, 45],
+  "widths": [10, 36, 12, 36, 8, 45, 45, 10, 12, 20],
   "field_rules": {
     "编号": { "mode": "seq" },
     "名称": { "mode": "from", "keys": ["名称", "用例标题"] },
@@ -17,16 +17,11 @@
       "strip_req_timestamp": true,
       "strip_req_version": true
     },
-    "作者": { "mode": "empty" },
     "优先级": { "mode": "from", "keys": ["优先级"], "transform": "upper" },
-    "标识符": { "mode": "empty" },
     "步骤": { "mode": "steps", "include_input_data": true },
-    "注释": { "mode": "explicit_only", "keys": ["注释"] },
-    "创建时间": { "mode": "date", "format": "YYYYMMDD", "default": "today" },
-    "自动化类型": { "mode": "empty" },
+    "预期结果": { "mode": "expected" },
+    "是否通过": { "mode": "empty" },
     "标签": { "mode": "empty" },
-    "更新人": { "mode": "empty" },
-    "更新时间": { "mode": "date", "format": "YYYYMMDD", "default": "today" },
-    "预期结果": { "mode": "expected" }
+    "注释": { "mode": "explicit_only", "keys": ["注释"] }
   }
 }
